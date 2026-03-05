@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>記帳</title>
+    <title>記帳帳目本</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -42,7 +42,7 @@
     <header class="bg-white px-6 pt-12 pb-8 shadow-sm rounded-b-[48px] shrink-0 z-10 border-b border-slate-100">
         <div class="flex justify-between items-center mb-8">
             <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-black text-slate-900 tracking-tight">帳本</h1>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">我的帳目表</h1>
                 <div id="cloud-status" class="w-2.5 h-2.5 rounded-full bg-slate-300"></div>
             </div>
             <div class="flex items-center gap-1 bg-slate-100 p-2 rounded-2xl px-4 border border-slate-200/50">
@@ -60,7 +60,7 @@
                     <h2 id="total-balance" class="text-2xl font-black tracking-tighter">$0</h2>
                 </div>
                 <div class="bg-slate-800 p-6 rounded-[32px] text-white shadow-xl shadow-slate-200 flex flex-col justify-center relative overflow-hidden">
-                    <p class="text-[10px] font-bold opacity-80 uppercase tracking-widest mb-1">錢包總額</p>
+                    <p class="text-[10px] font-bold opacity-80 uppercase tracking-widest mb-1">錢包總額 (TWD)</p>
                     <h2 id="total-wallet" class="text-2xl font-black tracking-tighter text-emerald-400">$0</h2>
                     <div class="absolute -right-2 -bottom-2 opacity-10 text-white">
                         <svg class="w-12 h-12" fill="currentColor" viewBox="0 0 24 24"><path d="M21 18V19C21 20.1 20.1 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.89 3 5 3H19C20.1 3 21 3.9 21 5V6H12C10.89 6 10 6.89 10 8V16C10 17.11 10.89 18 12 18H21ZM12 16H22V8H12V16ZM16 13.5C15.17 13.5 14.5 12.83 14.5 12C14.5 11.17 15.17 10.5 16 10.5C16.83 10.5 17.5 11.17 17.5 12C17.5 12.83 16.83 13.5 16 13.5Z"/></svg>
@@ -178,8 +178,16 @@
                 </div>
                 <div class="space-y-5">
                     <div class="bg-slate-50 p-6 rounded-[32px] border border-slate-100 focus-within:border-blue-500 transition-colors">
-                        <label class="block text-[11px] font-black text-slate-400 mb-2 uppercase tracking-widest">輸入金額</label>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="block text-[11px] font-black text-slate-400 uppercase tracking-widest">輸入金額</label>
+                            <select id="currency-select" class="bg-white border border-slate-200 rounded-lg text-xs font-bold px-2 py-1 focus:ring-1 focus:ring-blue-500 outline-none">
+                                <option value="TWD">TWD (新台幣)</option>
+                                <option value="CNY">CNY (人民幣)</option>
+                                <option value="JPY">JPY (日幣)</option>
+                            </select>
+                        </div>
                         <input type="number" id="item-amount" inputmode="decimal" placeholder="0" class="w-full bg-transparent text-5xl font-black focus:outline-none">
+                        <div id="exchange-rate-hint" class="mt-2 text-[11px] font-bold text-blue-500 hidden italic">換算約 TWD $0 (匯率抓取中...)</div>
                     </div>
                     <div class="bg-slate-50 p-6 rounded-[32px] border border-slate-100 focus-within:border-blue-500 transition-colors">
                         <label class="block text-[11px] font-black text-slate-400 mb-2 uppercase tracking-widest">項目描述</label>
@@ -206,6 +214,9 @@
         let currentMode = 'expense';
         let categoryChart = null;
         let trendChart = null;
+        
+        // 匯率資料
+        let exchangeRates = { CNY: 4.5, JPY: 0.21 }; // 預設匯率
 
         async function init() {
             loadLocalData();
@@ -213,7 +224,44 @@
             document.getElementById('selected-date-display').innerText = selectedDate;
             updateUI();
             fetchCloudData(); 
+            fetchExchangeRates(); // 初始化抓取匯率
         }
+
+        // --- 匯率抓取功能 ---
+        async function fetchExchangeRates() {
+            try {
+                // 使用公開匯率 API (以 TWD 為基準)
+                const res = await fetch("https://open.er-api.com/v6/latest/TWD");
+                const data = await res.json();
+                if (data && data.rates) {
+                    // API 回傳的是 1 TWD 等於多少外幣，所以我們要取倒數
+                    exchangeRates.CNY = 1 / data.rates.CNY;
+                    exchangeRates.JPY = 1 / data.rates.JPY;
+                    console.log("匯率更新成功:", exchangeRates);
+                }
+            } catch (e) {
+                console.warn("匯率 API 連線失敗，使用預設匯率");
+            }
+        }
+
+        // --- 換匯顯示邏輯 ---
+        function updateExchangeHint() {
+            const currency = document.getElementById('currency-select').value;
+            const amount = parseFloat(document.getElementById('item-amount').value) || 0;
+            const hintEl = document.getElementById('exchange-rate-hint');
+
+            if (currency === 'TWD' || amount === 0) {
+                hintEl.classList.add('hidden');
+            } else {
+                hintEl.classList.remove('hidden');
+                const rate = exchangeRates[currency];
+                const twdAmount = Math.round(amount * rate);
+                hintEl.innerText = `換算約 TWD $${twdAmount.toLocaleString()} (1 ${currency} ≈ ${rate.toFixed(4)} TWD)`;
+            }
+        }
+
+        document.getElementById('item-amount').oninput = updateExchangeHint;
+        document.getElementById('currency-select').onchange = updateExchangeHint;
 
         function loadLocalData() {
             const data = localStorage.getItem(STORAGE_KEY);
@@ -260,8 +308,6 @@
                 if (!res.ok) throw new Error();
                 const cloudData = await res.json();
                 if (Array.isArray(cloudData)) {
-                    // 為了保持一致性，合併雲端與本地尚未同步的資料
-                    // 這裡簡單採用「以雲端為主」的方式，因為雲端是最終真實來源
                     allTransactions = cloudData;
                     saveLocalData();
                     updateUI();
@@ -274,21 +320,14 @@
             }
         }
 
-        // --- 修正後的增量備份邏輯 (不重複上傳) ---
         async function pushAllToCloud() {
             showLoader(true);
-            
-            // 1. 先抓取目前雲端的最新資料，用來比對 ID
             const cloudData = await fetchCloudData();
             if (!cloudData) {
                 showLoader(false);
                 return showToast("無法連線雲端，備份失敗");
             }
-
-            // 2. 建立已存在雲端的 ID 集合
             const cloudIds = new Set(cloudData.map(t => String(t.id)));
-            
-            // 3. 過濾出本地有但雲端還沒有的資料
             const newItems = allTransactions.filter(t => !cloudIds.has(String(t.id)));
 
             if (newItems.length === 0) {
@@ -309,7 +348,7 @@
             
             showLoader(false);
             showToast(`同步完成！成功上傳 ${count} 筆新資料`);
-            fetchCloudData(); // 再次更新清單以確保狀態一致
+            fetchCloudData();
         }
 
         async function pullAllFromCloud() {
@@ -350,21 +389,15 @@
             if (Array.isArray(allTransactions)) {
                 allTransactions.forEach(t => {
                     if (!t || !t.date) return;
-                    
                     const amt = parseFloat(t.amount) || 0;
-                    
-                    // 錢包總額：歷史累計所有收支
                     if (t.type === 'income') wallet += amt;
                     else if (t.type === 'expense' || t.type === 'wallet_clear') wallet -= amt;
 
-                    // 本月統計
                     let tDate = new Date(t.date);
                     let isMonthMatch = false;
 
                     if (!isNaN(tDate.getTime())) {
-                        if (tDate.getFullYear() === viewYear && tDate.getMonth() === viewMonth) {
-                            isMonthMatch = true;
-                        }
+                        if (tDate.getFullYear() === viewYear && tDate.getMonth() === viewMonth) isMonthMatch = true;
                     } else {
                         const dateStr = String(t.date);
                         const parts = dateStr.split(/[-/]/);
@@ -388,43 +421,27 @@
             document.getElementById('total-wallet').innerText = `$${wallet.toLocaleString()}`;
         }
 
-        // --- 錢包結清功能 ---
         function handleWalletSettlement() {
             const walletText = document.getElementById('total-wallet').innerText.replace(/[^0-9.-]+/g,"");
             const currentWallet = parseFloat(walletText) || 0;
-            
             if (currentWallet === 0) return showToast("錢包目前已經是零，無需結清");
-            
             if (!confirm(`確定要結清目前的錢包總額 $${currentWallet.toLocaleString()} 嗎？\n系統將會產生一筆餘額調整紀錄。`)) return;
-            
             const today = new Date().toISOString().split('T')[0];
-            const record = { 
-                id: Date.now(), 
-                date: today, 
-                item: "錢包餘額結清/調整", 
-                amount: currentWallet, 
-                type: 'wallet_clear', 
-                timestamp: new Date().toLocaleString() 
-            };
-            
+            const record = { id: Date.now(), date: today, item: "錢包餘額結清/調整", amount: currentWallet, type: 'wallet_clear', timestamp: new Date().toLocaleString() };
             allTransactions.push(record);
-            saveLocalData(); 
-            updateUI();
+            saveLocalData(); updateUI();
             callGAS('add', record).then(res => { if(res) setCloudStatus('online'); });
             showToast("錢包已完成結清紀錄");
         }
 
-        // --- 圖表繪製邏輯 ---
         function renderCharts() {
             const month = calendarViewDate.getMonth() + 1;
             const year = calendarViewDate.getFullYear();
             const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
-            
             const currentMonthData = allTransactions.filter(t => t.date && String(t.date).startsWith(monthPrefix));
             const incomeTotal = currentMonthData.filter(t => t.type === 'income').reduce((sum, t) => sum + parseFloat(t.amount), 0);
             const expenseTotal = currentMonthData.filter(t => t.type === 'expense' || t.type === 'wallet_clear').reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
-            // 1. 圓餅圖：收入 vs 支出
             const ctxCat = document.getElementById('categoryChart').getContext('2d');
             if (categoryChart) categoryChart.destroy();
             categoryChart = new Chart(ctxCat, {
@@ -434,43 +451,21 @@
                     datasets: [{
                         data: [incomeTotal, expenseTotal],
                         backgroundColor: ['#10B981', '#F43F5E'],
-                        borderWidth: 0,
-                        hoverOffset: 4
+                        borderWidth: 0, hoverOffset: 4
                     }]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'bottom', labels: { font: { weight: 'bold' } } }
-                    },
-                    cutout: '70%'
-                }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold' } } } }, cutout: '70%' }
             });
 
-            // 2. 趨勢圖：最近六個月
             const ctxTrend = document.getElementById('trendChart').getContext('2d');
             if (trendChart) trendChart.destroy();
-            
             const last6Months = [];
             for (let i = 5; i >= 0; i--) {
-                const d = new Date();
-                d.setMonth(d.getMonth() - i);
-                last6Months.push({
-                    label: `${d.getMonth() + 1}月`,
-                    prefix: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-                });
+                const d = new Date(); d.setMonth(d.getMonth() - i);
+                last6Months.push({ label: `${d.getMonth() + 1}月`, prefix: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` });
             }
-
-            const trendDataInc = last6Months.map(m => 
-                allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && t.type === 'income')
-                .reduce((sum, t) => sum + parseFloat(t.amount), 0)
-            );
-            const trendDataExp = last6Months.map(m => 
-                allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && (t.type === 'expense' || t.type === 'wallet_clear'))
-                .reduce((sum, t) => sum + parseFloat(t.amount), 0)
-            );
-
+            const trendDataInc = last6Months.map(m => allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && t.type === 'income').reduce((sum, t) => sum + parseFloat(t.amount), 0));
+            const trendDataExp = last6Months.map(m => allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && (t.type === 'expense' || t.type === 'wallet_clear')).reduce((sum, t) => sum + parseFloat(t.amount), 0));
             trendChart = new Chart(ctxTrend, {
                 type: 'bar',
                 data: {
@@ -480,38 +475,21 @@
                         { label: '支出', data: trendDataExp, backgroundColor: '#F43F5E', borderRadius: 8 }
                     ]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        y: { beginAtZero: true, grid: { display: false } },
-                        x: { grid: { display: false } }
-                    }
-                }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { display: false } }, x: { grid: { display: false } } } }
             });
         }
 
-        // --- 分頁切換功能 ---
         window.switchTab = (tab) => {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.getElementById(`tab-${tab}`).classList.add('active');
-            
-            // 更新導覽列顏色
-            const btnHome = document.getElementById('btn-tab-home');
-            const btnStats = document.getElementById('btn-tab-stats');
-            
+            const btnHome = document.getElementById('btn-tab-home'), btnStats = document.getElementById('btn-tab-stats');
             if (tab === 'home') {
-                btnHome.classList.add('text-blue-600');
-                btnHome.classList.remove('text-slate-300');
-                btnStats.classList.add('text-slate-300');
-                btnStats.classList.remove('text-blue-600');
+                btnHome.classList.add('text-blue-600'); btnHome.classList.remove('text-slate-300');
+                btnStats.classList.add('text-slate-300'); btnStats.classList.remove('text-blue-600');
             } else {
-                btnStats.classList.add('text-blue-600');
-                btnStats.classList.remove('text-slate-300');
-                btnHome.classList.add('text-slate-300');
-                btnHome.classList.remove('text-blue-600');
-                renderCharts(); // 切換到統計時重新渲染圖表
+                btnStats.classList.add('text-blue-600'); btnStats.classList.remove('text-slate-300');
+                btnHome.classList.add('text-slate-300'); btnHome.classList.remove('text-blue-600');
+                renderCharts();
             }
         };
 
@@ -521,82 +499,45 @@
             const year = calendarViewDate.getFullYear(), month = calendarViewDate.getMonth();
             const firstDay = new Date(year, month, 1).getDay(), daysInMonth = new Date(year, month + 1, 0).getDate();
             const todayStr = new Date().toISOString().split('T')[0];
-
             for (let i = 0; i < firstDay; i++) container.innerHTML += `<div></div>`;
-
             for (let d = 1; d <= daysInMonth; d++) {
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const isSelected = dateStr === selectedDate, isToday = dateStr === todayStr;
-                const hasData = allTransactions.some(t => {
-                    if (!t || !t.date) return false;
-                    const ds = String(t.date);
-                    return ds.startsWith(dateStr) || ds.includes(dateStr);
-                });
-
+                const hasData = allTransactions.some(t => t && t.date && String(t.date).startsWith(dateStr));
                 const btn = document.createElement('button');
                 btn.className = `calendar-day-btn relative ${isSelected ? 'bg-blue-600 text-white shadow-xl z-10 scale-105 font-bold' : isToday ? 'is-today' : 'text-slate-600 hover:bg-slate-50'}`;
                 btn.innerHTML = `<span class="text-sm">${d}</span>${hasData ? `<div class="has-data-dot ${isSelected ? 'bg-white' : 'bg-blue-400'}"></div>` : '<div class="h-[10px]"></div>'}`;
-                btn.onclick = () => {
-                    selectedDate = dateStr;
-                    document.getElementById('selected-date-display').innerText = dateStr;
-                    renderCalendar(); 
-                    renderDailyList();
-                };
+                btn.onclick = () => { selectedDate = dateStr; document.getElementById('selected-date-display').innerText = dateStr; renderCalendar(); renderDailyList(); };
                 container.appendChild(btn);
             }
         }
 
         function renderDailyList() {
             const container = document.getElementById('daily-list');
-            const dayData = allTransactions.filter(t => {
-                if (!t || !t.date) return false;
-                const ds = String(t.date);
-                return ds.startsWith(selectedDate) || ds.includes(selectedDate);
-            });
+            const dayData = allTransactions.filter(t => t && t.date && String(t.date).startsWith(selectedDate));
             if (dayData.length === 0) {
                 container.innerHTML = `<div class="bg-white/60 rounded-[32px] p-10 text-center border border-slate-100 text-slate-300 text-sm font-medium italic">本日尚無帳目紀錄</div>`;
                 return;
             }
             container.innerHTML = dayData.sort((a,b) => b.id - a.id).map(t => {
-                let colorClass = 'bg-rose-50 text-rose-600';
-                let typeText = '支出項目';
-                let amountPrefix = '-';
-                let amountColor = 'text-rose-500';
-
-                if (t.type === 'income') {
-                    colorClass = 'bg-emerald-50 text-emerald-600';
-                    typeText = '收入項目';
-                    amountPrefix = '+';
-                    amountColor = 'text-emerald-500';
-                } else if (t.type === 'wallet_clear') {
-                    colorClass = 'bg-slate-100 text-slate-600';
-                    typeText = '錢包結清/調整';
-                    amountPrefix = '-';
-                    amountColor = 'text-slate-600';
-                }
-
-                return `
-                    <div class="bg-white p-6 rounded-[32px] flex items-center justify-between shadow-sm border border-slate-50 active:bg-slate-50 transition-colors" onclick="window.confirmDelete('${t.id}', '${t.item}')">
-                        <div class="flex items-center gap-4">
-                            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xs ${colorClass}">${t.type === 'income' ? '收' : t.type === 'wallet_clear' ? '結' : '支'}</div>
-                            <div>
-                                <p class="font-bold text-slate-800 text-lg leading-tight">${t.item}</p>
-                                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">${typeText}</p>
-                            </div>
-                        </div>
-                        <span class="font-black text-xl ${amountColor}">${amountPrefix}${Number(t.amount).toLocaleString()}</span>
-                    </div>
-                `;
+                let colorClass = 'bg-rose-50 text-rose-600', typeText = '支出項目', amountPrefix = '-', amountColor = 'text-rose-500';
+                if (t.type === 'income') { colorClass = 'bg-emerald-50 text-emerald-600'; typeText = '收入項目'; amountPrefix = '+'; amountColor = 'text-emerald-500'; }
+                else if (t.type === 'wallet_clear') { colorClass = 'bg-slate-100 text-slate-600'; typeText = '錢包結清/調整'; amountPrefix = '-'; amountColor = 'text-slate-600'; }
+                return `<div class="bg-white p-6 rounded-[32px] flex items-center justify-between shadow-sm border border-slate-50 active:bg-slate-50 transition-colors" onclick="window.confirmDelete('${t.id}', '${t.item}')">
+                    <div class="flex items-center gap-4"><div class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xs ${colorClass}">${t.type === 'income' ? '收' : t.type === 'wallet_clear' ? '結' : '支'}</div>
+                        <div><p class="font-bold text-slate-800 text-lg leading-tight">${t.item}</p><p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">${typeText}</p></div>
+                    </div><span class="font-black text-xl ${amountColor}">${amountPrefix}${Number(t.amount).toLocaleString()}</span></div>`;
             }).join('');
         }
 
         window.openModal = () => {
             document.getElementById('add-modal').classList.remove('hidden');
+            fetchExchangeRates(); // 打開時抓取最新匯率
             setTimeout(() => { document.getElementById('add-modal').classList.add('opacity-100'); document.getElementById('add-modal').querySelector('div').classList.remove('translate-y-full'); }, 10);
         };
         window.closeModal = () => {
             document.getElementById('add-modal').classList.remove('opacity-100'); document.getElementById('add-modal').querySelector('div').classList.add('translate-y-full');
-            setTimeout(() => document.getElementById('add-modal').classList.add('hidden'), 300);
+            setTimeout(() => { document.getElementById('add-modal').classList.add('hidden'); document.getElementById('currency-select').value = 'TWD'; updateExchangeHint(); }, 300);
         };
         window.setMode = (m) => {
             currentMode = m;
@@ -604,47 +545,46 @@
             document.getElementById('mode-income').className = m === 'income' ? "flex-1 py-3.5 rounded-xl font-black transition bg-white text-emerald-500 shadow-sm" : "flex-1 py-3.5 rounded-xl font-black transition text-slate-500";
         };
         window.goToToday = () => {
-            const today = new Date(); 
-            calendarViewDate = new Date(today.getFullYear(), today.getMonth(), 1);
+            const today = new Date(); calendarViewDate = new Date(today.getFullYear(), today.getMonth(), 1);
             selectedDate = today.toISOString().split('T')[0];
-            document.getElementById('year-select').value = today.getFullYear(); 
-            document.getElementById('month-select').value = today.getMonth();
-            document.getElementById('selected-date-display').innerText = selectedDate; 
-            updateUI();
+            document.getElementById('year-select').value = today.getFullYear(); document.getElementById('month-select').value = today.getMonth();
+            document.getElementById('selected-date-display').innerText = selectedDate; updateUI();
         };
 
         document.getElementById('save-btn').onclick = async () => {
-            const item = document.getElementById('item-name').value, amount = Number(document.getElementById('item-amount').value);
-            if (!item || !amount) return showToast("請完整填寫項目與金額");
-            const record = { id: Date.now(), date: selectedDate, item, amount, type: currentMode, timestamp: new Date().toLocaleString() };
+            const inputItem = document.getElementById('item-name').value;
+            const inputAmount = parseFloat(document.getElementById('item-amount').value);
+            const currency = document.getElementById('currency-select').value;
+            
+            if (!inputItem || isNaN(inputAmount) || inputAmount <= 0) return showToast("請完整填寫項目與金額");
+            
+            // 換算為 TWD 儲存
+            let finalAmount = inputAmount;
+            let finalItem = inputItem;
+            
+            if (currency !== 'TWD') {
+                const rate = exchangeRates[currency];
+                finalAmount = Math.round(inputAmount * rate);
+                finalItem = `[${currency} ${inputAmount}] ${inputItem}`;
+            }
+
+            const record = { id: Date.now(), date: selectedDate, item: finalItem, amount: finalAmount, type: currentMode, timestamp: new Date().toLocaleString() };
             allTransactions.push(record);
-            saveLocalData(); 
-            updateUI();
+            saveLocalData(); updateUI();
             callGAS('add', record).then(res => { if(res) setCloudStatus('online'); });
-            document.getElementById('item-name').value = ''; 
-            document.getElementById('item-amount').value = ''; 
-            closeModal();
+            document.getElementById('item-name').value = ''; document.getElementById('item-amount').value = ''; closeModal();
             showToast("紀錄已儲存");
         };
 
         window.confirmDelete = (id, name) => {
-            if(confirm(`確定要刪除「${name}」這筆紀錄嗎？`)) {
-                allTransactions = allTransactions.filter(t => t.id != id); 
-                saveLocalData(); 
-                updateUI();
-                callGAS('delete', { id: id });
-                showToast("紀錄已刪除");
-            }
+            if(confirm(`確定要刪除「${name}」這筆紀錄嗎？`)) { allTransactions = allTransactions.filter(t => t.id != id); saveLocalData(); updateUI(); callGAS('delete', { id: id }); showToast("紀錄已刪除"); }
         };
 
         function setupSelectors() {
             const ys = document.getElementById('year-select'), ms = document.getElementById('month-select'), curY = new Date().getFullYear();
             for(let i=curY-5; i<=curY+2; i++) { const o = document.createElement('option'); o.value=i; o.text=i+'年'; o.selected=(i===curY); ys.add(o); }
             for(let i=1; i<=12; i++) { const o = document.createElement('option'); o.value=i-1; o.text=i+'月'; o.selected=(i-1===new Date().getMonth()); ms.add(o); }
-            ys.onchange = ms.onchange = () => { 
-                calendarViewDate = new Date(parseInt(ys.value), parseInt(ms.value), 1);
-                updateUI(); 
-            };
+            ys.onchange = ms.onchange = () => { calendarViewDate = new Date(parseInt(ys.value), parseInt(ms.value), 1); updateUI(); };
         }
         function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.classList.remove('opacity-0', 'pointer-events-none'); t.classList.add('opacity-100'); setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0', 'pointer-events-none'); }, 3000); }
         function showLoader(s) { document.getElementById('loader').style.display = s ? 'flex' : 'none'; }
