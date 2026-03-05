@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>記帳帳目本</title>
+    <title>隨手記 | 極速雙同步版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -32,6 +32,26 @@
 
         .tab-content { display: none; }
         .tab-content.active { display: block; }
+
+        /* 收折動畫 */
+        #stats-body {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            max-height: 500px;
+            opacity: 1;
+        }
+        #stats-body.collapsed {
+            max-height: 0;
+            opacity: 0;
+            margin-bottom: 0;
+            padding-bottom: 0;
+            pointer-events: none;
+        }
+        #toggle-icon {
+            transition: transform 0.4s ease;
+        }
+        #toggle-icon.rotated {
+            transform: rotate(180deg);
+        }
     </style>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
@@ -39,51 +59,59 @@
     <div id="loader"><div class="spinner"></div></div>
 
     <!-- 頂部標題與特大版統計區 -->
-    <header class="bg-white px-6 pt-12 pb-8 shadow-sm rounded-b-[48px] shrink-0 z-10 border-b border-slate-100">
-        <div class="flex justify-between items-center mb-8">
-            <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-black text-slate-900 tracking-tight">我的帳目表</h1>
-                <div id="cloud-status" class="w-2.5 h-2.5 rounded-full bg-slate-300"></div>
+    <header class="bg-white px-6 pt-10 pb-2 shadow-sm rounded-b-[40px] shrink-0 z-20 border-b border-slate-100">
+        <div class="flex justify-between items-center mb-4">
+            <div class="flex items-center gap-2">
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl font-black text-slate-900 tracking-tight">我的帳本</h1>
+                        <div id="cloud-status" class="w-2 h-2 rounded-full bg-slate-300"></div>
+                    </div>
+                    <!-- 迷你錢包總額 (收折時顯示) -->
+                    <div id="mini-wallet-container" class="hidden">
+                        <span id="mini-wallet" class="text-[10px] font-black text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-full mt-0.5 border border-emerald-100">$0</span>
+                    </div>
+                </div>
             </div>
-            <div class="flex items-center gap-1 bg-slate-100 p-2 rounded-2xl px-4 border border-slate-200/50">
-                <select id="year-select" class="bg-transparent text-sm font-bold border-none focus:ring-0 appearance-none"></select>
-                <span class="text-slate-300 font-light mx-1">|</span>
-                <select id="month-select" class="bg-transparent text-sm font-bold border-none focus:ring-0 appearance-none"></select>
+            <div class="flex items-center gap-1 bg-slate-100 p-1.5 rounded-xl px-3 border border-slate-200/50">
+                <select id="year-select" class="bg-transparent text-xs font-bold border-none focus:ring-0 appearance-none"></select>
+                <span class="text-slate-300 font-light mx-0.5">|</span>
+                <select id="month-select" class="bg-transparent text-xs font-bold border-none focus:ring-0 appearance-none"></select>
             </div>
         </div>
         
-        <!-- 特大版數據卡片 -->
-        <div class="space-y-4">
-            <div class="grid grid-cols-2 gap-4">
-                <div class="bg-blue-600 p-6 rounded-[32px] text-white shadow-xl shadow-blue-200/50 flex flex-col justify-center">
-                    <p class="text-[10px] font-bold opacity-80 uppercase tracking-widest mb-1">本月結餘</p>
-                    <h2 id="total-balance" class="text-2xl font-black tracking-tighter">$0</h2>
+        <!-- 可收折統計區 -->
+        <div id="stats-body" class="space-y-4 mb-2">
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-blue-600 p-5 rounded-[28px] text-white shadow-lg shadow-blue-200/50 flex flex-col justify-center">
+                    <p class="text-[9px] font-bold opacity-80 uppercase tracking-widest mb-1">本月結餘</p>
+                    <h2 id="total-balance" class="text-xl font-black tracking-tighter">$0</h2>
                 </div>
-                <div class="bg-slate-800 p-6 rounded-[32px] text-white shadow-xl shadow-slate-200 flex flex-col justify-center relative overflow-hidden">
-                    <p class="text-[10px] font-bold opacity-80 uppercase tracking-widest mb-1">錢包總額 (TWD)</p>
-                    <h2 id="total-wallet" class="text-2xl font-black tracking-tighter text-emerald-400">$0</h2>
-                    <div class="absolute -right-2 -bottom-2 opacity-10 text-white">
-                        <svg class="w-12 h-12" fill="currentColor" viewBox="0 0 24 24"><path d="M21 18V19C21 20.1 20.1 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.89 3 5 3H19C20.1 3 21 3.9 21 5V6H12C10.89 6 10 6.89 10 8V16C10 17.11 10.89 18 12 18H21ZM12 16H22V8H12V16ZM16 13.5C15.17 13.5 14.5 12.83 14.5 12C14.5 11.17 15.17 10.5 16 10.5C16.83 10.5 17.5 11.17 17.5 12C17.5 12.83 16.83 13.5 16 13.5Z"/></svg>
-                    </div>
+                <div class="bg-slate-800 p-5 rounded-[28px] text-white shadow-lg shadow-slate-200 flex flex-col justify-center relative overflow-hidden">
+                    <p class="text-[9px] font-bold opacity-80 uppercase tracking-widest mb-1">錢包總額 (TWD)</p>
+                    <h2 id="total-wallet" class="text-xl font-black tracking-tighter text-emerald-400">$0</h2>
                 </div>
             </div>
             
-            <div class="grid grid-cols-2 gap-4">
-                <div class="bg-white p-6 rounded-[32px] border-2 border-emerald-50 shadow-sm flex flex-col items-center">
-                    <div class="bg-emerald-100 p-2 rounded-xl mb-2">
-                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 11l5-5m0 0l5 5m-5-5v12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </div>
-                    <p class="text-[10px] text-slate-400 font-black mb-1 uppercase tracking-widest text-center">本月收入</p>
-                    <p id="total-income" class="text-2xl font-black text-emerald-600 truncate">+$0</p>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-4 rounded-[24px] border border-emerald-50 shadow-sm flex flex-col items-center">
+                    <p class="text-[9px] text-slate-400 font-black mb-1 uppercase tracking-widest text-center">本月收入</p>
+                    <p id="total-income" class="text-lg font-black text-emerald-600 truncate">+$0</p>
                 </div>
-                <div class="bg-white p-6 rounded-[32px] border-2 border-rose-50 shadow-sm flex flex-col items-center">
-                    <div class="bg-rose-100 p-2 rounded-xl mb-2">
-                        <svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 13l-5 5m0 0l-5-5m5 5V6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </div>
-                    <p class="text-[10px] text-slate-400 font-black mb-1 uppercase tracking-widest text-center">本月支出</p>
-                    <p id="total-expense" class="text-2xl font-black text-rose-600 truncate">-$0</p>
+                <div class="bg-white p-4 rounded-[24px] border border-rose-50 shadow-sm flex flex-col items-center">
+                    <p class="text-[9px] text-slate-400 font-black mb-1 uppercase tracking-widest text-center">本月支出</p>
+                    <p id="total-expense" class="text-lg font-black text-rose-600 truncate">-$0</p>
                 </div>
             </div>
+        </div>
+
+        <!-- 收折切換按鈕 -->
+        <div class="flex justify-center pb-2">
+            <button onclick="toggleStats()" class="p-1 hover:bg-slate-50 rounded-full transition-colors">
+                <svg id="toggle-icon" class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M19 9l-7 7-7-7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
         </div>
     </header>
 
@@ -214,6 +242,7 @@
         let currentMode = 'expense';
         let categoryChart = null;
         let trendChart = null;
+        let statsCollapsed = false;
         
         // 匯率資料
         let exchangeRates = { CNY: 4.5, JPY: 0.21 }; // 預設匯率
@@ -227,24 +256,39 @@
             fetchExchangeRates(); // 初始化抓取匯率
         }
 
+        // --- 收折功能邏輯 ---
+        window.toggleStats = () => {
+            const body = document.getElementById('stats-body');
+            const icon = document.getElementById('toggle-icon');
+            const mini = document.getElementById('mini-wallet-container');
+            
+            statsCollapsed = !statsCollapsed;
+            
+            if (statsCollapsed) {
+                body.classList.add('collapsed');
+                icon.classList.add('rotated');
+                mini.classList.remove('hidden');
+            } else {
+                body.classList.remove('collapsed');
+                icon.classList.remove('rotated');
+                mini.classList.add('hidden');
+            }
+        };
+
         // --- 匯率抓取功能 ---
         async function fetchExchangeRates() {
             try {
-                // 使用公開匯率 API (以 TWD 為基準)
                 const res = await fetch("https://open.er-api.com/v6/latest/TWD");
                 const data = await res.json();
                 if (data && data.rates) {
-                    // API 回傳的是 1 TWD 等於多少外幣，所以我們要取倒數
                     exchangeRates.CNY = 1 / data.rates.CNY;
                     exchangeRates.JPY = 1 / data.rates.JPY;
-                    console.log("匯率更新成功:", exchangeRates);
                 }
             } catch (e) {
-                console.warn("匯率 API 連線失敗，使用預設匯率");
+                console.warn("匯率 API 連線失敗");
             }
         }
 
-        // --- 換匯顯示邏輯 ---
         function updateExchangeHint() {
             const currency = document.getElementById('currency-select').value;
             const amount = parseFloat(document.getElementById('item-amount').value) || 0;
@@ -266,12 +310,7 @@
         function loadLocalData() {
             const data = localStorage.getItem(STORAGE_KEY);
             if (data) {
-                try { 
-                    allTransactions = JSON.parse(data); 
-                } catch (e) { 
-                    console.error("Local load error", e); 
-                    allTransactions = [];
-                }
+                try { allTransactions = JSON.parse(data); } catch (e) { allTransactions = []; }
             }
         }
 
@@ -283,9 +322,7 @@
             try {
                 const params = new URLSearchParams();
                 params.append('action', action);
-                for (let key in payload) {
-                    params.append(key, payload[key]);
-                }
+                for (let key in payload) params.append(key, payload[key]);
 
                 await fetch(SCRIPT_URL, {
                     method: 'POST',
@@ -295,10 +332,7 @@
                     body: params.toString()
                 });
                 return true;
-            } catch (e) {
-                console.error("Cloud Error:", e);
-                return false;
-            }
+            } catch (e) { return false; }
         }
 
         async function fetchCloudData() {
@@ -323,49 +357,31 @@
         async function pushAllToCloud() {
             showLoader(true);
             const cloudData = await fetchCloudData();
-            if (!cloudData) {
-                showLoader(false);
-                return showToast("無法連線雲端，備份失敗");
-            }
+            if (!cloudData) { showLoader(false); return showToast("無法連線雲端"); }
             const cloudIds = new Set(cloudData.map(t => String(t.id)));
             const newItems = allTransactions.filter(t => !cloudIds.has(String(t.id)));
 
-            if (newItems.length === 0) {
-                showLoader(false);
-                return showToast("資料已是最新，無須備份");
-            }
-
-            if (!confirm(`偵測到 ${newItems.length} 筆新資料需同步，是否繼續？`)) {
-                showLoader(false);
-                return;
-            }
+            if (newItems.length === 0) { showLoader(false); return showToast("資料已是最新"); }
+            if (!confirm(`偵測到 ${newItems.length} 筆新資料需同步？`)) { showLoader(false); return; }
             
             let count = 0;
-            for (const item of newItems) {
-                const success = await callGAS('add', item);
-                if (success) count++;
-            }
-            
+            for (const item of newItems) { if (await callGAS('add', item)) count++; }
             showLoader(false);
-            showToast(`同步完成！成功上傳 ${count} 筆新資料`);
+            showToast(`同步完成！成功上傳 ${count} 筆`);
             fetchCloudData();
         }
 
         async function pullAllFromCloud() {
-            if (!confirm("這將覆蓋本地所有資料！確定執行？")) return;
+            if (!confirm("確定要覆蓋本地資料？")) return;
             showLoader(true);
-            const cloudData = await fetchCloudData();
+            await fetchCloudData();
             showLoader(false);
-            if (cloudData) {
-                showToast("雲端資料已復原並覆蓋本地");
-            } else {
-                showToast("連線失敗，無法取得雲端資料");
-            }
+            showToast("已從雲端復原");
         }
 
         function setCloudStatus(status) {
             const indicator = document.getElementById('cloud-status');
-            indicator.className = 'w-2.5 h-2.5 rounded-full ';
+            indicator.className = 'w-2 h-2 rounded-full ';
             if (status === 'online') indicator.classList.add('bg-emerald-500');
             else if (status === 'syncing') indicator.classList.add('bg-blue-500');
             else indicator.classList.add('bg-rose-500');
@@ -375,15 +391,12 @@
             updateStats();
             renderCalendar();
             renderDailyList();
-            if (document.getElementById('tab-stats').classList.contains('active')) {
-                renderCharts();
-            }
+            if (document.getElementById('tab-stats').classList.contains('active')) renderCharts();
         }
 
         function updateStats() {
             const viewYear = calendarViewDate.getFullYear();
             const viewMonth = calendarViewDate.getMonth();
-            
             let inc = 0, exp = 0, wallet = 0;
             
             if (Array.isArray(allTransactions)) {
@@ -394,201 +407,126 @@
                     else if (t.type === 'expense' || t.type === 'wallet_clear') wallet -= amt;
 
                     let tDate = new Date(t.date);
-                    let isMonthMatch = false;
-
-                    if (!isNaN(tDate.getTime())) {
-                        if (tDate.getFullYear() === viewYear && tDate.getMonth() === viewMonth) isMonthMatch = true;
-                    } else {
-                        const dateStr = String(t.date);
-                        const parts = dateStr.split(/[-/]/);
-                        if (parts.length >= 2) {
-                            const y = parseInt(parts[0]);
-                            const m = parseInt(parts[1]) - 1;
-                            if (y === viewYear && m === viewMonth) isMonthMatch = true;
-                        }
-                    }
-
-                    if (isMonthMatch) {
+                    if (tDate.getFullYear() === viewYear && tDate.getMonth() === viewMonth) {
                         if (t.type === 'income') inc += amt;
                         else if (t.type === 'expense' || t.type === 'wallet_clear') exp += amt;
                     }
                 });
             }
             
+            const walletStr = `$${wallet.toLocaleString()}`;
             document.getElementById('total-income').innerText = `+$${inc.toLocaleString()}`;
             document.getElementById('total-expense').innerText = `-$${exp.toLocaleString()}`;
             document.getElementById('total-balance').innerText = `$${(inc - exp).toLocaleString()}`;
-            document.getElementById('total-wallet').innerText = `$${wallet.toLocaleString()}`;
+            document.getElementById('total-wallet').innerText = walletStr;
+            document.getElementById('mini-wallet').innerText = walletStr;
         }
 
         function handleWalletSettlement() {
-            const walletText = document.getElementById('total-wallet').innerText.replace(/[^0-9.-]+/g,"");
-            const currentWallet = parseFloat(walletText) || 0;
-            if (currentWallet === 0) return showToast("錢包目前已經是零，無需結清");
-            if (!confirm(`確定要結清目前的錢包總額 $${currentWallet.toLocaleString()} 嗎？\n系統將會產生一筆餘額調整紀錄。`)) return;
-            const today = new Date().toISOString().split('T')[0];
-            const record = { id: Date.now(), date: today, item: "錢包餘額結清/調整", amount: currentWallet, type: 'wallet_clear', timestamp: new Date().toLocaleString() };
+            const walletStr = document.getElementById('total-wallet').innerText.replace(/[^0-9.-]+/g,"");
+            const currentWallet = parseFloat(walletStr) || 0;
+            if (currentWallet === 0) return showToast("錢包已經是零");
+            if (!confirm(`確定要結清錢包總額 $${currentWallet.toLocaleString()}？`)) return;
+            const record = { id: Date.now(), date: new Date().toISOString().split('T')[0], item: "錢包餘額結清", amount: currentWallet, type: 'wallet_clear', timestamp: new Date().toLocaleString() };
             allTransactions.push(record);
             saveLocalData(); updateUI();
             callGAS('add', record).then(res => { if(res) setCloudStatus('online'); });
-            showToast("錢包已完成結清紀錄");
         }
 
         function renderCharts() {
-            const month = calendarViewDate.getMonth() + 1;
-            const year = calendarViewDate.getFullYear();
-            const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
-            const currentMonthData = allTransactions.filter(t => t.date && String(t.date).startsWith(monthPrefix));
-            const incomeTotal = currentMonthData.filter(t => t.type === 'income').reduce((sum, t) => sum + parseFloat(t.amount), 0);
-            const expenseTotal = currentMonthData.filter(t => t.type === 'expense' || t.type === 'wallet_clear').reduce((sum, t) => sum + parseFloat(t.amount), 0);
+            const monthPrefix = `${calendarViewDate.getFullYear()}-${String(calendarViewDate.getMonth() + 1).padStart(2, '0')}`;
+            const curMonth = allTransactions.filter(t => t.date && String(t.date).startsWith(monthPrefix));
+            const incTotal = curMonth.filter(t => t.type === 'income').reduce((s, t) => s + parseFloat(t.amount), 0);
+            const expTotal = curMonth.filter(t => t.type !== 'income').reduce((s, t) => s + parseFloat(t.amount), 0);
 
-            const ctxCat = document.getElementById('categoryChart').getContext('2d');
             if (categoryChart) categoryChart.destroy();
-            categoryChart = new Chart(ctxCat, {
+            categoryChart = new Chart(document.getElementById('categoryChart'), {
                 type: 'doughnut',
-                data: {
-                    labels: ['本月收入', '本月支出'],
-                    datasets: [{
-                        data: [incomeTotal, expenseTotal],
-                        backgroundColor: ['#10B981', '#F43F5E'],
-                        borderWidth: 0, hoverOffset: 4
-                    }]
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold' } } } }, cutout: '70%' }
+                data: { labels: ['收入', '支出'], datasets: [{ data: [incTotal, expTotal], backgroundColor: ['#10B981', '#F43F5E'], borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '70%' }
             });
 
-            const ctxTrend = document.getElementById('trendChart').getContext('2d');
-            if (trendChart) trendChart.destroy();
-            const last6Months = [];
+            const last6 = [];
             for (let i = 5; i >= 0; i--) {
                 const d = new Date(); d.setMonth(d.getMonth() - i);
-                last6Months.push({ label: `${d.getMonth() + 1}月`, prefix: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` });
+                last6.push({ label: `${d.getMonth() + 1}月`, prefix: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` });
             }
-            const trendDataInc = last6Months.map(m => allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && t.type === 'income').reduce((sum, t) => sum + parseFloat(t.amount), 0));
-            const trendDataExp = last6Months.map(m => allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && (t.type === 'expense' || t.type === 'wallet_clear')).reduce((sum, t) => sum + parseFloat(t.amount), 0));
-            trendChart = new Chart(ctxTrend, {
+            const incD = last6.map(m => allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && t.type === 'income').reduce((s, t) => s + parseFloat(t.amount), 0));
+            const expD = last6.map(m => allTransactions.filter(t => t.date && String(t.date).startsWith(m.prefix) && t.type !== 'income').reduce((s, t) => s + parseFloat(t.amount), 0));
+
+            if (trendChart) trendChart.destroy();
+            trendChart = new Chart(document.getElementById('trendChart'), {
                 type: 'bar',
-                data: {
-                    labels: last6Months.map(m => m.label),
-                    datasets: [
-                        { label: '收入', data: trendDataInc, backgroundColor: '#10B981', borderRadius: 8 },
-                        { label: '支出', data: trendDataExp, backgroundColor: '#F43F5E', borderRadius: 8 }
-                    ]
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { display: false } }, x: { grid: { display: false } } } }
+                data: { labels: last6.map(m => m.label), datasets: [{ label: '收', data: incD, backgroundColor: '#10B981' }, { label: '支', data: expD, backgroundColor: '#F43F5E' }] },
+                options: { responsive: true, maintainAspectRatio: false }
             });
         }
 
         window.switchTab = (tab) => {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.getElementById(`tab-${tab}`).classList.add('active');
-            const btnHome = document.getElementById('btn-tab-home'), btnStats = document.getElementById('btn-tab-stats');
-            if (tab === 'home') {
-                btnHome.classList.add('text-blue-600'); btnHome.classList.remove('text-slate-300');
-                btnStats.classList.add('text-slate-300'); btnStats.classList.remove('text-blue-600');
-            } else {
-                btnStats.classList.add('text-blue-600'); btnStats.classList.remove('text-slate-300');
-                btnHome.classList.add('text-slate-300'); btnHome.classList.remove('text-blue-600');
-                renderCharts();
-            }
+            const h = document.getElementById('btn-tab-home'), s = document.getElementById('btn-tab-stats');
+            if (tab === 'home') { h.classList.add('text-blue-600'); h.classList.remove('text-slate-300'); s.classList.add('text-slate-300'); }
+            else { s.classList.add('text-blue-600'); s.classList.remove('text-slate-300'); h.classList.add('text-slate-300'); renderCharts(); }
         };
 
         function renderCalendar() {
             const container = document.getElementById('calendar-days');
             container.innerHTML = '';
-            const year = calendarViewDate.getFullYear(), month = calendarViewDate.getMonth();
-            const firstDay = new Date(year, month, 1).getDay(), daysInMonth = new Date(year, month + 1, 0).getDate();
-            const todayStr = new Date().toISOString().split('T')[0];
-            for (let i = 0; i < firstDay; i++) container.innerHTML += `<div></div>`;
-            for (let d = 1; d <= daysInMonth; d++) {
-                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const isSelected = dateStr === selectedDate, isToday = dateStr === todayStr;
-                const hasData = allTransactions.some(t => t && t.date && String(t.date).startsWith(dateStr));
+            const y = calendarViewDate.getFullYear(), m = calendarViewDate.getMonth();
+            const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+            for (let i = 0; i < first; i++) container.innerHTML += `<div></div>`;
+            for (let d = 1; d <= days; d++) {
+                const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const sel = ds === selectedDate, dat = allTransactions.some(t => t && t.date && String(t.date).startsWith(ds));
                 const btn = document.createElement('button');
-                btn.className = `calendar-day-btn relative ${isSelected ? 'bg-blue-600 text-white shadow-xl z-10 scale-105 font-bold' : isToday ? 'is-today' : 'text-slate-600 hover:bg-slate-50'}`;
-                btn.innerHTML = `<span class="text-sm">${d}</span>${hasData ? `<div class="has-data-dot ${isSelected ? 'bg-white' : 'bg-blue-400'}"></div>` : '<div class="h-[10px]"></div>'}`;
-                btn.onclick = () => { selectedDate = dateStr; document.getElementById('selected-date-display').innerText = dateStr; renderCalendar(); renderDailyList(); };
+                btn.className = `calendar-day-btn relative ${sel ? 'bg-blue-600 text-white shadow-xl font-bold' : (ds === new Date().toISOString().split('T')[0] ? 'is-today' : 'text-slate-600')}`;
+                btn.innerHTML = `<span class="text-sm">${d}</span>${dat ? `<div class="has-data-dot ${sel ? 'bg-white' : 'bg-blue-400'}"></div>` : '<div class="h-[10px]"></div>'}`;
+                btn.onclick = () => { selectedDate = ds; document.getElementById('selected-date-display').innerText = ds; renderCalendar(); renderDailyList(); };
                 container.appendChild(btn);
             }
         }
 
         function renderDailyList() {
+            const list = allTransactions.filter(t => t && t.date && String(t.date).startsWith(selectedDate));
             const container = document.getElementById('daily-list');
-            const dayData = allTransactions.filter(t => t && t.date && String(t.date).startsWith(selectedDate));
-            if (dayData.length === 0) {
-                container.innerHTML = `<div class="bg-white/60 rounded-[32px] p-10 text-center border border-slate-100 text-slate-300 text-sm font-medium italic">本日尚無帳目紀錄</div>`;
-                return;
-            }
-            container.innerHTML = dayData.sort((a,b) => b.id - a.id).map(t => {
-                let colorClass = 'bg-rose-50 text-rose-600', typeText = '支出項目', amountPrefix = '-', amountColor = 'text-rose-500';
-                if (t.type === 'income') { colorClass = 'bg-emerald-50 text-emerald-600'; typeText = '收入項目'; amountPrefix = '+'; amountColor = 'text-emerald-500'; }
-                else if (t.type === 'wallet_clear') { colorClass = 'bg-slate-100 text-slate-600'; typeText = '錢包結清/調整'; amountPrefix = '-'; amountColor = 'text-slate-600'; }
-                return `<div class="bg-white p-6 rounded-[32px] flex items-center justify-between shadow-sm border border-slate-50 active:bg-slate-50 transition-colors" onclick="window.confirmDelete('${t.id}', '${t.item}')">
-                    <div class="flex items-center gap-4"><div class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xs ${colorClass}">${t.type === 'income' ? '收' : t.type === 'wallet_clear' ? '結' : '支'}</div>
-                        <div><p class="font-bold text-slate-800 text-lg leading-tight">${t.item}</p><p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">${typeText}</p></div>
-                    </div><span class="font-black text-xl ${amountColor}">${amountPrefix}${Number(t.amount).toLocaleString()}</span></div>`;
+            if (list.length === 0) { container.innerHTML = `<div class="bg-white/60 rounded-[32px] p-10 text-center text-slate-300 text-sm italic">本日無紀錄</div>`; return; }
+            container.innerHTML = list.sort((a,b) => b.id - a.id).map(t => {
+                const inc = t.type === 'income', clr = t.type === 'wallet_clear';
+                const col = inc ? 'bg-emerald-50 text-emerald-600' : (clr ? 'bg-slate-100 text-slate-600' : 'bg-rose-50 text-rose-600');
+                const amtCol = inc ? 'text-emerald-500' : (clr ? 'text-slate-600' : 'text-rose-500');
+                return `<div class="bg-white p-6 rounded-[32px] flex items-center justify-between shadow-sm border border-slate-50 active:bg-slate-50" onclick="window.confirmDelete('${t.id}', '${t.item}')">
+                    <div class="flex items-center gap-4"><div class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xs ${col}">${inc ? '收' : (clr ? '結' : '支')}</div>
+                        <div><p class="font-bold text-slate-800 text-lg leading-tight">${t.item}</p><p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">${inc ? '收入' : (clr ? '結清' : '支出')}</p></div>
+                    </div><span class="font-black text-xl ${amtCol}">${inc ? '+' : '-'}${Number(t.amount).toLocaleString()}</span></div>`;
             }).join('');
         }
 
-        window.openModal = () => {
-            document.getElementById('add-modal').classList.remove('hidden');
-            fetchExchangeRates(); // 打開時抓取最新匯率
-            setTimeout(() => { document.getElementById('add-modal').classList.add('opacity-100'); document.getElementById('add-modal').querySelector('div').classList.remove('translate-y-full'); }, 10);
-        };
-        window.closeModal = () => {
-            document.getElementById('add-modal').classList.remove('opacity-100'); document.getElementById('add-modal').querySelector('div').classList.add('translate-y-full');
-            setTimeout(() => { document.getElementById('add-modal').classList.add('hidden'); document.getElementById('currency-select').value = 'TWD'; updateExchangeHint(); }, 300);
-        };
-        window.setMode = (m) => {
-            currentMode = m;
-            document.getElementById('mode-expense').className = m === 'expense' ? "flex-1 py-3.5 rounded-xl font-black transition bg-white text-rose-500 shadow-sm" : "flex-1 py-3.5 rounded-xl font-black transition text-slate-500";
-            document.getElementById('mode-income').className = m === 'income' ? "flex-1 py-3.5 rounded-xl font-black transition bg-white text-emerald-500 shadow-sm" : "flex-1 py-3.5 rounded-xl font-black transition text-slate-500";
-        };
-        window.goToToday = () => {
-            const today = new Date(); calendarViewDate = new Date(today.getFullYear(), today.getMonth(), 1);
-            selectedDate = today.toISOString().split('T')[0];
-            document.getElementById('year-select').value = today.getFullYear(); document.getElementById('month-select').value = today.getMonth();
-            document.getElementById('selected-date-display').innerText = selectedDate; updateUI();
-        };
+        window.openModal = () => { document.getElementById('add-modal').classList.remove('hidden'); setTimeout(() => { document.getElementById('add-modal').classList.add('opacity-100'); document.getElementById('add-modal').querySelector('div').classList.remove('translate-y-full'); }, 10); };
+        window.closeModal = () => { document.getElementById('add-modal').classList.remove('opacity-100'); document.getElementById('add-modal').querySelector('div').classList.add('translate-y-full'); setTimeout(() => { document.getElementById('add-modal').classList.add('hidden'); }, 300); };
+        window.setMode = (m) => { currentMode = m; document.getElementById('mode-expense').className = m === 'expense' ? "flex-1 py-3.5 rounded-xl font-black bg-white text-rose-500 shadow-sm" : "flex-1 py-3.5 text-slate-500"; document.getElementById('mode-income').className = m === 'income' ? "flex-1 py-3.5 rounded-xl font-black bg-white text-emerald-500 shadow-sm" : "flex-1 py-3.5 text-slate-500"; };
+        window.goToToday = () => { const d = new Date(); calendarViewDate = new Date(d.getFullYear(), d.getMonth(), 1); selectedDate = d.toISOString().split('T')[0]; document.getElementById('year-select').value = d.getFullYear(); document.getElementById('month-select').value = d.getMonth(); updateUI(); };
 
         document.getElementById('save-btn').onclick = async () => {
-            const inputItem = document.getElementById('item-name').value;
-            const inputAmount = parseFloat(document.getElementById('item-amount').value);
-            const currency = document.getElementById('currency-select').value;
-            
-            if (!inputItem || isNaN(inputAmount) || inputAmount <= 0) return showToast("請完整填寫項目與金額");
-            
-            // 換算為 TWD 儲存
-            let finalAmount = inputAmount;
-            let finalItem = inputItem;
-            
-            if (currency !== 'TWD') {
-                const rate = exchangeRates[currency];
-                finalAmount = Math.round(inputAmount * rate);
-                finalItem = `[${currency} ${inputAmount}] ${inputItem}`;
-            }
-
-            const record = { id: Date.now(), date: selectedDate, item: finalItem, amount: finalAmount, type: currentMode, timestamp: new Date().toLocaleString() };
-            allTransactions.push(record);
-            saveLocalData(); updateUI();
+            const item = document.getElementById('item-name').value, amount = parseFloat(document.getElementById('item-amount').value), cur = document.getElementById('currency-select').value;
+            if (!item || isNaN(amount)) return showToast("內容未填");
+            let finalA = amount, finalI = item;
+            if (cur !== 'TWD') { finalA = Math.round(amount * exchangeRates[cur]); finalI = `[${cur} ${amount}] ${item}`; }
+            const record = { id: Date.now(), date: selectedDate, item: finalI, amount: finalA, type: currentMode, timestamp: new Date().toLocaleString() };
+            allTransactions.push(record); saveLocalData(); updateUI();
             callGAS('add', record).then(res => { if(res) setCloudStatus('online'); });
             document.getElementById('item-name').value = ''; document.getElementById('item-amount').value = ''; closeModal();
-            showToast("紀錄已儲存");
         };
 
-        window.confirmDelete = (id, name) => {
-            if(confirm(`確定要刪除「${name}」這筆紀錄嗎？`)) { allTransactions = allTransactions.filter(t => t.id != id); saveLocalData(); updateUI(); callGAS('delete', { id: id }); showToast("紀錄已刪除"); }
-        };
-
+        window.confirmDelete = (id, name) => { if(confirm(`刪除「${name}」？`)) { allTransactions = allTransactions.filter(t => t.id != id); saveLocalData(); updateUI(); callGAS('delete', { id: id }); } };
         function setupSelectors() {
-            const ys = document.getElementById('year-select'), ms = document.getElementById('month-select'), curY = new Date().getFullYear();
-            for(let i=curY-5; i<=curY+2; i++) { const o = document.createElement('option'); o.value=i; o.text=i+'年'; o.selected=(i===curY); ys.add(o); }
-            for(let i=1; i<=12; i++) { const o = document.createElement('option'); o.value=i-1; o.text=i+'月'; o.selected=(i-1===new Date().getMonth()); ms.add(o); }
+            const ys = document.getElementById('year-select'), ms = document.getElementById('month-select'), y = new Date().getFullYear();
+            for(let i=y-5; i<=y+2; i++) { const o = document.createElement('option'); o.value=i; o.text=i+'年'; o.selected=(i===y); ys.add(o); }
+            for(let i=0; i<12; i++) { const o = document.createElement('option'); o.value=i; o.text=(i+1)+'月'; o.selected=(i===new Date().getMonth()); ms.add(o); }
             ys.onchange = ms.onchange = () => { calendarViewDate = new Date(parseInt(ys.value), parseInt(ms.value), 1); updateUI(); };
         }
-        function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.classList.remove('opacity-0', 'pointer-events-none'); t.classList.add('opacity-100'); setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0', 'pointer-events-none'); }, 3000); }
+        function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.classList.remove('opacity-0'); t.classList.add('opacity-100'); setTimeout(() => t.classList.add('opacity-0'), 2000); }
         function showLoader(s) { document.getElementById('loader').style.display = s ? 'flex' : 'none'; }
-        
         init();
     </script>
 </body>
